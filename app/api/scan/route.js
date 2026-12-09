@@ -10,10 +10,10 @@ export async function GET() {
         );
 
         if (!response.ok) {
-          throw new Error("Price API error");
+          throw new Error(`Binance error: ${response.status}`);
         }
 
-        return await response.json();
+        return response.json();
       })
     );
 
@@ -22,28 +22,37 @@ export async function GET() {
       price: Number(coin.price)
     }));
 
-    const message = prices
-      .map((coin) => `${coin.symbol}: $${coin.price}`)
-      .join("\n");
-
     const webhook = process.env.DISCORD_WEBHOOK_URL;
 
     if (webhook) {
-      await fetch(webhook, {
+      const discord = await fetch(webhook, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: message })
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          content: prices.map(
+            c => `${c.symbol}: $${c.price}`
+          ).join("\n")
+        })
       });
+
+      if (!discord.ok) {
+        throw new Error(`Discord error: ${discord.status}`);
+      }
     }
 
     return Response.json({
       success: true,
       prices
     });
+
   } catch (error) {
-    return Response.json(
-      { success: false, error: "Price fetching failed" },
-      { status: 500 }
-    );
+    console.error(error);
+
+    return Response.json({
+      success: false,
+      error: error.message
+    }, { status: 500 });
   }
 }
