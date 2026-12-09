@@ -1,26 +1,26 @@
 export async function GET() {
   try {
-    const coins = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-
-    const results = await Promise.all(
-      coins.map(async (symbol) => {
-        const response = await fetch(
-          `https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`,
-          { cache: "no-store" }
-        );
-
-        if (!response.ok) {
-          throw new Error(`Binance error: ${response.status}`);
-        }
-
-        return response.json();
-      })
+    const response = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
+      { cache: "no-store" }
     );
 
-    const prices = results.map((coin) => ({
-      symbol: coin.symbol,
-      price: Number(coin.price)
-    }));
+    if (!response.ok) {
+      throw new Error(`CoinGecko error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const prices = [
+      { symbol: "BTC", ...data.bitcoin },
+      { symbol: "ETH", ...data.ethereum },
+      { symbol: "SOL", ...data.solana }
+    ];
+
+    const message = prices.map(
+      coin =>
+        `${coin.symbol}: $${coin.usd}\n24h: ${coin.usd_24h_change?.toFixed(2) ?? "N/A"}%`
+    ).join("\n\n");
 
     const webhook = process.env.DISCORD_WEBHOOK_URL;
 
@@ -30,11 +30,7 @@ export async function GET() {
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          content: prices.map(
-            c => `${c.symbol}: $${c.price}`
-          ).join("\n")
-        })
+        body: JSON.stringify({ content: message })
       });
 
       if (!discord.ok) {
